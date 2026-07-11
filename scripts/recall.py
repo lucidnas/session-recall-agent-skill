@@ -282,8 +282,13 @@ def main():
         sess["_snippets"] = snippets
         results.append(sess)
 
-    # rank: recency primary, hit-count secondary
-    results.sort(key=lambda s: (s["last_ts"] or 0, s["_hits"]), reverse=True)
+    # Topic searches prioritize relevance so the current session merely
+    # repeating the user's query does not outrank richer historical work.
+    # A query-free listing remains purely recency ordered.
+    if terms:
+        results.sort(key=lambda s: (s["_hits"], s["last_ts"] or 0), reverse=True)
+    else:
+        results.sort(key=lambda s: s["last_ts"] or 0, reverse=True)
     results = results[:args.limit]
 
     if args.json:
