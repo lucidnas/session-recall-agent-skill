@@ -17,4 +17,3 @@ def redact(text: str) -> str:
     for pattern, replacement in REDACTIONS:
         value = pattern.sub(replacement, value)
     return value
-

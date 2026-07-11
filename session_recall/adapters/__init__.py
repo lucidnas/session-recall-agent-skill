@@ -16,4 +16,3 @@ def default_adapters(home):
 
 
 __all__ = ["ClaudeAdapter", "CodexAdapter", "GenericJSONLAdapter", "default_adapters"]
-

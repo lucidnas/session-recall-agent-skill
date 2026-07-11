@@ -34,4 +34,3 @@ class Session:
     @property
     def last_assistant(self) -> str:
         return next((m.text for m in reversed(self.messages) if m.role == "assistant"), "")
-
