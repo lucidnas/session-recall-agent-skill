@@ -193,20 +193,29 @@ def load_codex(path):
 
 
 def score(sess, terms, match_any):
-    """Return (matched, hit_count, snippets)."""
+    """Return (matched, relevance_score, snippets)."""
     if not terms:
         return True, 0, []
     snippets = []
-    total = 0
     matched_terms = set()
+    term_counts = {term: 0 for term in terms}
+    aliases = {
+        term: tuple(dict.fromkeys((term, re.sub(r"[^a-z0-9]+", "", term))))
+        for term in terms
+    }
+    cooccurrences = 0
     for ts, role, text in sess["msgs"]:
         low = text.lower()
-        present = [t for t in terms if t in low]
+        present = [t for t in terms if any(alias and alias in low for alias in aliases[t])]
         if present:
             matched_terms.update(present)
-            total += sum(low.count(t) for t in present)
+            for term in present:
+                term_counts[term] += sum(low.count(alias) for alias in aliases[term] if alias)
+            if len(present) == len(terms):
+                cooccurrences += 1
             if len(snippets) < 4:
-                idx = low.find(present[0])
+                matched_alias = next(alias for alias in aliases[present[0]] if alias and alias in low)
+                idx = low.find(matched_alias)
                 s = max(0, idx - 60)
                 snip = text[s:idx + 120].replace("\n", " ").strip()
                 snippets.append(f"[{role}] …{snip}…")
@@ -214,7 +223,15 @@ def score(sess, terms, match_any):
         matched = len(matched_terms) > 0
     else:
         matched = len(matched_terms) == len(terms)
-    return matched, total, snippets
+    # Cap repetition so noisy generic words cannot dominate. Multi-word terms
+    # carry more weight, and terms found together in one message get a strong
+    # relevance bonus.
+    relevance = sum(
+        min(count, 8) * min(1 + term.count(" "), 4)
+        for term, count in term_counts.items()
+    )
+    relevance += min(cooccurrences, 8) * 20
+    return matched, relevance, snippets
 
 
 def fmt_age(ts):
